@@ -22,9 +22,10 @@
 #       .bashrc (so subsequent terminal sessions can run `claude`). Skipped
 #       if any `export PATH=…` line already references `.local/bin`.
 #   (c) bashrc env block: append a marker-delimited block to
-#       /home/<user>/.bashrc with nine env exports that set Opus 5.5 (1M
-#       context) and Extra-high effort for the main session and all subagents,
-#       the 128K output ceiling, and opt-outs for error reporting, feedback
+#       /home/<user>/.bashrc with eight env exports that set Opus 5.5 (1M
+#       context) as the default model of the main session and of every
+#       subagent that names no model of its own, Extra-high effort, the 128K
+#       output ceiling, and opt-outs for error reporting, feedback
 #       surveys, `/feedback` transcript uploads, and memory sync to the
 #       account. Marker text is fixed and the block is verified byte-for-byte
 #       on re-run.
@@ -139,9 +140,19 @@ CLAUDE_BIN="$LOCAL_BIN/claude"
 #       with the `opus` alias when a later Opus ships.
 #
 #   CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
-#   CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
-#       Pin every subagent, including built-in Explore and Plan, to the
-#       same model even when an agent definition requests another model.
+#       The default model of every subagent, including built-in Explore and
+#       Plan, that names no model of its own. A subagent whose definition
+#       names a model (a `model:` line in ~/.claude/agents/*.md) gets that
+#       model.
+#
+#   (no CLAUDE_CODE_SUBAGENT_MODEL_FORCE here; settings.json sets it to "0")
+#       FORCE=1, which earlier revisions exported, applies the default even to
+#       a subagent whose definition names another model, and does so
+#       silently: the subagent's type still reads as the model it asked for
+#       while it runs as the default (seen 2026-12-08: agents defined as
+#       claude-fable-5-2[1m] ran as Opus for days). settings.json's env sets
+#       it to "0" so that a shell started before the upgrade, still holding
+#       the old FORCE=1, cannot force it either.
 #
 #   CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 #       Raise the per-response output ceiling to Opus 5.5's max (128k) so
@@ -232,7 +243,6 @@ $MARKER_BEGIN
 export CLAUDE_CODE_EFFORT_LEVEL=xhigh
 export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
 export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
-export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
@@ -257,6 +267,7 @@ export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
 export DISABLE_FEEDBACK_COMMAND=1
+export CLAUDE_CODE_DISABLE_ORG_MEMORY=1
 $MARKER_END
 EOF
 
@@ -272,10 +283,28 @@ export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
 export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
 export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
+export DISABLE_ERROR_REPORTING=1
+export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
+export DISABLE_FEEDBACK_COMMAND=1
 $MARKER_END
 EOF
 
 read -r -d '' PREVIOUS_BLOCK_3 <<EOF || true
+$MARKER_BEGIN
+# Lock in Extra-high thinking effort for Opus 5.5 (1M context).
+# DO NOT EDIT lines inside this block by hand — 00_install_claude_code.sh
+# will refuse to run if anything inside the markers has been changed.
+# To customize, delete the entire block (markers and all), edit the script
+# to match what you want, then re-run.
+export CLAUDE_CODE_EFFORT_LEVEL=xhigh
+export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
+export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
+export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
+export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
+$MARKER_END
+EOF
+
+read -r -d '' PREVIOUS_BLOCK_4 <<EOF || true
 $MARKER_BEGIN
 # Lock in Extra-high thinking effort for Opus 5.5 (1M context).
 # DO NOT EDIT lines inside this block by hand — 00_install_claude_code.sh
@@ -324,7 +353,7 @@ bashrc_block_state() {
     if [ "$existing" = "$EXPECTED_BLOCK" ]; then
         echo current
     elif [ "$existing" = "$PREVIOUS_BLOCK_1" ] || [ "$existing" = "$PREVIOUS_BLOCK_2" ] \
-            || [ "$existing" = "$PREVIOUS_BLOCK_3" ]; then
+            || [ "$existing" = "$PREVIOUS_BLOCK_3" ] || [ "$existing" = "$PREVIOUS_BLOCK_4" ]; then
         echo previous
     else
         die "$(printf 'FATAL: existing Claude Code env block in %s does not match expected content.\nRefusing to overwrite. To proceed:\n  1. Open %s in an editor.\n  2. Delete the entire block (lines from "%s"\n     through "%s" inclusive).\n  3. Re-run this script.' "$BASHRC" "$BASHRC" "$MARKER_BEGIN" "$MARKER_END")"
@@ -336,7 +365,7 @@ bashrc_block_state() {
 # symlink, if .bashrc is one), keeps its mode, and is renamed over it.
 replace_previous_block() {
     python3 - "$BASHRC" "$MARKER_BEGIN" "$MARKER_END" "$EXPECTED_BLOCK" \
-        "$PREVIOUS_BLOCK_1" "$PREVIOUS_BLOCK_2" "$PREVIOUS_BLOCK_3" <<'PYEOF'
+        "$PREVIOUS_BLOCK_1" "$PREVIOUS_BLOCK_2" "$PREVIOUS_BLOCK_3" "$PREVIOUS_BLOCK_4" <<'PYEOF'
 import os
 import sys
 import tempfile
@@ -413,14 +442,16 @@ WANT_PERMISSIONS = {
 WANT_ENV = {
     "CLAUDE_CODE_EFFORT_LEVEL": "xhigh",
     "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-5[1m]",
-    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "0",
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "128000",
     "DISABLE_ERROR_REPORTING": "1",
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
     "DISABLE_FEEDBACK_COMMAND": "1",
     "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
 }
-# Values from the earlier claude-opus-5-5 (non-[1m]) revision of this script.
+# Values earlier revisions wrote that this one changes: the model IDs without
+# [1m] (an earlier revision), and CLAUDE_CODE_SUBAGENT_MODEL_FORCE "1" (every
+# revision before this one), now "0".
 PREVIOUS = {
     "model": "claude-opus-5-5",
     "effortLevel": "xhigh",
@@ -660,8 +691,10 @@ esac
 # launch path that doesn't source .bashrc (GNOME/KDE desktop launchers,
 # IDE-integrated terminals) still gets Extra-high effort and privacy settings.
 #     env.CLAUDE_CODE_EFFORT_LEVEL         = "xhigh"
-#     env.CLAUDE_CODE_SUBAGENT_MODEL       = "claude-opus-5-5[1m]"
-#     env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "1"
+#     env.CLAUDE_CODE_SUBAGENT_MODEL       = "claude-opus-5-5[1m]"   (a default only)
+#     env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "0"   (not exported in .bashrc: an
+#         explicit off, so a subagent whose definition names a model gets it
+#         even under a shell that still holds an earlier revision's FORCE=1)
 #     env.CLAUDE_CODE_MAX_OUTPUT_TOKENS    = "128000"
 #     env.DISABLE_ERROR_REPORTING          = "1"
 #     env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"

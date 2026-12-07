@@ -27,7 +27,7 @@
 #       env block becomes empty after removal, that subtree key itself is
 #       also removed.
 #   (c) ~/.bashrc marker-bracketed env block: removes the exact byte
-#       sequence (leading newline + 16-line block + trailing newline) the
+#       sequence (leading newline + 15-line block + trailing newline) the
 #       install script appended. Refuses unless that byte sequence appears
 #       EXACTLY ONCE in the file.
 #   (b) ~/.bashrc PATH addition: removes the exact 3-newline / 2-line
@@ -165,7 +165,6 @@ $MARKER_BEGIN
 export CLAUDE_CODE_EFFORT_LEVEL=xhigh
 export ANTHROPIC_MODEL='$MODEL'
 export CLAUDE_CODE_SUBAGENT_MODEL='$MODEL'
-export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
@@ -254,7 +253,7 @@ WANT_PERMISSIONS = {
 WANT_ENV = {
     "CLAUDE_CODE_EFFORT_LEVEL":           "xhigh",
     "CLAUDE_CODE_SUBAGENT_MODEL":         MODEL,
-    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE":   "1",
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE":   "0",
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS":      "128000",
     "DISABLE_ERROR_REPORTING":            "1",
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
@@ -277,7 +276,7 @@ n_c = bashrc_text.count(STEP_C_APPEND)
 if n_c != 1:
     problems.append(
         f"(c) ~/.bashrc: install script's marker-block append "
-        f"(leading-LF + 16-line block + trailing-LF, {len(STEP_C_APPEND)} bytes, "
+        f"(leading-LF + 15-line block + trailing-LF, {len(STEP_C_APPEND)} bytes, "
         f"derived for MODEL={MODEL!r}) must appear EXACTLY ONCE; found {n_c}. "
         f"Possible causes: the block was hand-edited; the block was installed "
         f"by a different model version (try passing that model as $1); the "
