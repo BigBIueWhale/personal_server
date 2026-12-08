@@ -66,7 +66,7 @@ These services listen exclusively on the loopback interface (`127.0.0.1`) or the
 
 ## 4. Inbound Posture and the Targeted-iptables Approach
 
-The only service this host intentionally exposes to the internet is **OpenSSH on TCP 22** (Section 2).
+The only service this host intentionally exposes to the internet is **OpenSSH on TCP 22** (Section 2). The one planned addition is the direct-IP listener of [my RustDesk fork](https://github.com/BigBIueWhale/rustdesk_fork), **TCP 21118**, which runs a PAKE before any application traffic; when it's installed, add it to Section 2 and to both audit scripts.
 
 Given that, the firewall job on this box is narrow: it is not about defending a wide set of intentionally-open inbound ports, but about making sure nothing *unintended* becomes externally reachable through the DMZ. The concrete instance of that problem is VMware Workstation Pro, which silently opens several ports on all interfaces as soon as it is installed (Section 5).
 

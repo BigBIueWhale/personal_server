@@ -1,6 +1,6 @@
 # Personal Server Setup Guide (Ubuntu 24.04 LTS, NVIDIA, Xorg)
 
-Reproducible end-to-end setup for a single-user personal server running Ubuntu 24.04 LTS on NVIDIA hardware (RTX 5090 confirmed), with remote-desktop access via RustDesk over a router DMZ to the public internet.
+Reproducible end-to-end setup for a single-user personal server running Ubuntu 24.04 LTS on NVIDIA hardware (RTX 5090 confirmed), exposed to the public internet through a router DMZ, administered over SSH, with unattended remote desktop through [my own RustDesk fork](https://github.com/BigBIueWhale/rustdesk_fork) (direct IP only, PAKE-authenticated, installed separately from this guide).
 
 Every numbered section has a corresponding script under [`scripts/`](./scripts/). Run them in order, one at a time, after a fresh OS install. The scripts are defensive: each one validates its preconditions, fails loud on anything unexpected, never silently. Re-running a finished step is a no-op (idempotent).
 
@@ -539,6 +539,8 @@ The expected externally-reachable ports after this guide are exactly:
 
 Anything else listening externally is a finding to investigate.
 
+The one planned addition is [my RustDesk fork](https://github.com/BigBIueWhale/rustdesk_fork), installed separately from this guide. It has no relay or rendezvous server, so its controlled side listens directly on **TCP 21118**, and every connection must pass its PAKE first. When it's installed, add 21118 to `EXPECTED_EXTERNAL_TCP_PORTS` in [`verify_network_security.py`](./network_security/verify_network_security.py) and to `MUST_BE_OPEN` in [`remote_port_tester.py`](./network_security/remote_port_tester.py) at the same time, so both audits keep matching the box. Before that, leave it out: both scripts fail when an expected port isn't listening.
+
 For external (off-LAN) verification, run the remote port tester from a different machine:
 
 ```bash
@@ -579,7 +581,7 @@ If your router's DMZ already targets this IP, the box is now live on the public 
 
 Manual step on the router admin UI. Point the DMZ host at the static IP from [§17](#17-static-ip) — or, if it already points there, just confirm it. Verify the router forwards all incoming connections (TCP, UDP, ICMP) to that IP.
 
-The box is now on the public internet — it became reachable the moment it claimed the IP in [§17](#17-static-ip). Re-run the external port tester from [§16](#16-network-security-verification), off-LAN, to confirm only port 22 (SSH) answers.
+The box is now on the public internet — it became reachable the moment it claimed the IP in [§17](#17-static-ip). Re-run the external port tester from [§16](#16-network-security-verification), off-LAN, to confirm only port 22 (SSH) answers, plus 21118 once the RustDesk fork runs ([§16](#16-network-security-verification)).
 
 ---
 
