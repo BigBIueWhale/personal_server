@@ -12,9 +12,6 @@
 #   2. Re-run the corresponding script on a test box.
 #   3. Run scripts/01_validate_xorg_session.sh and the network_security audit.
 #   4. Commit the change.
-#
-# The .deb SHA-256 values were computed at the time of original install:
-#   sha256sum ~/Downloads/teamviewer_amd64.deb
 
 # -- NVIDIA driver (open kernel module, single DKMS provider) -----------------
 # The source and userspace stay on one point release within this branch.
@@ -67,22 +64,8 @@ NVIDIA_CONTAINER_TOOLKIT_BASE_VERSION=1.20.1-1
 # CUDA base image used for the GPU passthrough smoke test.
 CUDA_SMOKE_TEST_IMAGE=nvidia/cuda:12.8.0-base-ubuntu24.04
 
-# -- TeamViewer (full client) --------------------------------------------------
-# Pinned via the dl.teamviewer.com version-specific URL pattern. The plain
-# download.teamviewer.com URL serves whatever is current and CANNOT be pinned;
-# the dl.teamviewer.com path with version_15x/<file>_<version>_amd64.deb is the
-# version-specific redirect target and IS stable.
-# 15.83.3 (16/11/2026): the current release, fixing TeamViewer bulletins
-# TV-2026-1010 (fixed in 15.82: CVE-2026-19743, root file writes through the
-# local IPC service on 127.0.0.1:5939, and four more) and TV-2026-1011 (fixed
-# in 15.83). SHA-256 checked twice: the download itself, and the same value in
-# TeamViewer's signed apt repository (linux.teamviewer.com, stable/main amd64).
-TEAMVIEWER_VERSION=15.83.3
-TEAMVIEWER_DEB_URL="https://dl.teamviewer.com/download/linux/version_15x/teamviewer_${TEAMVIEWER_VERSION}_amd64.deb"
-TEAMVIEWER_DEB_SHA256=f3130d24edbe259ef5ba46a543c6d5a823aea2a14f533834f2e484bfdca68909
-
 # -- Developer toolchain (intentionally unpinned) ------------------------------
-# scripts/11_install_developer_toolchain.sh installs four components that are
+# scripts/10_install_developer_toolchain.sh installs four components that are
 # DELIBERATELY not version-pinned, because their upstream channels are the
 # right update mechanism:
 #   - apt dev tools  : track noble's normal apt-upgrade flow.

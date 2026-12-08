@@ -4,7 +4,7 @@
 # SSH is the service this box publishes to the internet (over the static IPv4
 # from scripts/13). Authentication is by password; public-key auth is turned
 # off. The listening socket is pinned to IPv4 only because this box disables
-# IPv6 (scripts/12_disable_ipv6.sh) — under socket activation the socket, not
+# IPv6 (scripts/11_disable_ipv6.sh) — under socket activation the socket, not
 # sshd_config, owns the listening address, so an IPv4-only bind is a ssh.socket
 # drop-in.
 #

@@ -53,7 +53,6 @@ EXPECTED_EXTERNAL_UDP_PORTS = {}
 EXPECTED_LOCALHOST_PORTS = {
     3000: "OpenWebUI (docker-proxy)",
     11434: "Ollama (on Docker bridge 172.17.0.1)",
-    5939: "TeamViewer daemon",
     631: "CUPS printing",
     53: "systemd-resolved DNS",
 }

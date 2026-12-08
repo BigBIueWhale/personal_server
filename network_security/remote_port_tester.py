@@ -13,7 +13,7 @@ remote location. It verifies that:
 Designed for a DMZ-exposed Ubuntu 24.04 server with:
   - OpenSSH Server on port 22
   - VMware Workstation Pro (ports blocked by iptables)
-  - OpenWebUI, Ollama, TeamViewer, CUPS (localhost-only)
+  - OpenWebUI, Ollama, CUPS (localhost-only)
 
 Usage:
     python3 remote_port_tester.py --target IP_ADDRESS
@@ -381,14 +381,6 @@ MUST_NOT_BE_EXPOSED = [
         service="Ollama",
         expected=ExpectedState.CLOSED,
         description="Ollama API should be bound to Docker bridge (172.17.0.1) only",
-        severity_if_wrong=Severity.CRITICAL,
-    ),
-    PortSpec(
-        port=5939,
-        protocol=Protocol.TCP,
-        service="TeamViewer",
-        expected=ExpectedState.CLOSED,
-        description="TeamViewer daemon should be bound to 127.0.0.1 only",
         severity_if_wrong=Severity.CRITICAL,
     ),
     PortSpec(
@@ -900,7 +892,7 @@ def get_discovery_ports(quick: bool = False) -> list[int]:
         common_high_ports = [
             1080, 1433, 1521, 2049, 2375, 2376, 2377, 2379, 2380,
             3000, 3306, 3389, 4000, 4443, 4444, 5000, 5432, 5672,
-            5900, 5901, 5902, 5903, 5904, 5905, 5939, 6000, 6379,
+            5900, 5901, 5902, 5903, 5904, 5905, 6000, 6379,
             6443, 6666, 6667, 7000, 7001, 8000, 8080, 8081, 8443,
             8888, 9000, 9090, 9092, 9200, 9300, 10000, 10250, 10255,
             11211, 11434, 15672, 27017,

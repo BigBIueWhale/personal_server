@@ -18,7 +18,7 @@ sudo ss -tlnp
 sudo ss -ulnp
 
 # List processes that commonly open network ports
-ps aux | grep -E 'vmware|vmnet|ollama|sshd|docker|teamviewer' | grep -v grep
+ps aux | grep -E 'vmware|vmnet|ollama|sshd|docker' | grep -v grep
 ```
 
 Or use the automated verification script included in this directory:
@@ -59,7 +59,6 @@ These services listen exclusively on the loopback interface (`127.0.0.1`) or the
 |------|-----------|---------|---------|
 | **3000** | 127.0.0.1 | `docker-proxy` → OpenWebUI | OpenWebUI v0.6.25 web interface for interacting with local LLMs. Accessible only via `localhost:3000` or through an SSH tunnel. |
 | **11434** | 172.17.0.1 | `ollama` | Ollama LLM inference API server. Bound specifically to the Docker bridge interface so the OpenWebUI container can communicate with it via `host.docker.internal`, while remaining inaccessible from the public internet. |
-| **5939** | 127.0.0.1 | `teamviewerd` | TeamViewer daemon. TeamViewer establishes outbound connections to TeamViewer GmbH's relay infrastructure; no inbound port exposure is required or desired. |
 | **631** | 127.0.0.1 | `cupsd` | CUPS (Common UNIX Printing System) daemon. Local printing services only. |
 | **53** | 127.0.0.53 | `systemd-resolved` | Local DNS resolver stub for system DNS resolution. |
 
@@ -67,7 +66,7 @@ These services listen exclusively on the loopback interface (`127.0.0.1`) or the
 
 ## 4. Inbound Posture and the Targeted-iptables Approach
 
-The only service this host intentionally exposes to the internet is **OpenSSH on TCP 22** (Section 2). TeamViewer, when installed, is outbound-only — its daemon binds `127.0.0.1:5939` and reaches its relay infrastructure over outbound connections, so it adds no inbound surface (Section 3).
+The only service this host intentionally exposes to the internet is **OpenSSH on TCP 22** (Section 2).
 
 Given that, the firewall job on this box is narrow: it is not about defending a wide set of intentionally-open inbound ports, but about making sure nothing *unintended* becomes externally reachable through the DMZ. The concrete instance of that problem is VMware Workstation Pro, which silently opens several ports on all interfaces as soon as it is installed (Section 5).
 

@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
-# scripts/12_disable_ipv6.sh — disable IPv6 on this box, at the kernel.
+# scripts/11_disable_ipv6.sh — disable IPv6 on this box, at the kernel.
 #
 # This box is reachable from the internet on its static IPv4 through the router's
 # full DMZ; its globally-routable IPv6 addresses would be a second, un-NAT'd
-# front door that nothing here needs. (With v6 up, TeamViewer will even hole-
-# punch a direct v6 session over it.) The goal is NO v6 surface to reason about.
+# front door that nothing here needs. The goal is NO v6 surface to reason about.
 #
 # Why this script uses the kernel boot parameter and not sysctl:
 # the obvious approach — net.ipv6.conf.{all,default}.disable_ipv6=1 in a
@@ -33,9 +32,9 @@
 # Run this before the static IP (scripts/13).
 #
 # Usage:
-#   sudo bash scripts/12_disable_ipv6.sh
+#   sudo bash scripts/11_disable_ipv6.sh
 #   sudo reboot                            # required to activate
-#   sudo bash scripts/12_disable_ipv6.sh   # re-run after reboot to validate
+#   sudo bash scripts/11_disable_ipv6.sh   # re-run after reboot to validate
 #
 # Side effects:
 #   - Adds 'ipv6.disable=1' to GRUB_CMDLINE_LINUX in /etc/default/grub.

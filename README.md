@@ -1,6 +1,6 @@
 # Personal Server Setup Guide (Ubuntu 24.04 LTS, NVIDIA, Xorg)
 
-Reproducible end-to-end setup for a single-user personal server running Ubuntu 24.04 LTS on NVIDIA hardware (RTX 5090 confirmed), with remote-desktop access via TeamViewer over a router DMZ to the public internet.
+Reproducible end-to-end setup for a single-user personal server running Ubuntu 24.04 LTS on NVIDIA hardware (RTX 5090 confirmed), with remote-desktop access via RustDesk over a router DMZ to the public internet.
 
 Every numbered section has a corresponding script under [`scripts/`](./scripts/). Run them in order, one at a time, after a fresh OS install. The scripts are defensive: each one validates its preconditions, fails loud on anything unexpected, never silently. Re-running a finished step is a no-op (idempotent).
 
@@ -14,7 +14,7 @@ Every package and downloaded asset is **pinned to an exact version** in [`script
 
 This box is a hybrid-graphics build: discrete NVIDIA GPU (RTX 5090) **plus** a CPU with an integrated GPU (iGPU). **Both are required**, and they have non-interchangeable roles.
 
-**The monitor — and the EDID DisplayPort emulator from [§15](#15-edid-displayport-emulator-hardware) — must be plugged into the motherboard's video output, NOT the GPU's.** Repeat: cable into the motherboard's back-panel HDMI/DisplayPort, not the RTX's outputs.
+**The monitor — and the EDID DisplayPort emulator from [§14](#14-edid-displayport-emulator-hardware) — must be plugged into the motherboard's video output, NOT the GPU's.** Repeat: cable into the motherboard's back-panel HDMI/DisplayPort, not the RTX's outputs.
 
 Reasons this matters:
 
@@ -31,11 +31,11 @@ After install, sanity-check that you got it right: `nvidia-smi` should show **on
 
 1. **Ubuntu has already decided this for us.** Since `gdm3 46.2-1ubuntu1~24.04.1` (in `noble-updates` from 2025-01-20 onward), gdm3 ships [`Prefer-Xorg-for-all-Nvidia-versions.patch`](https://bugs.launchpad.net/ubuntu/+source/gdm3/+bug/2080498) which forces Xorg as the default user session for any NVIDIA driver ≥ 510. The 595 driver this guide installs matches that rule, so Ubuntu writes `PreferredDisplayServer=xorg` into the runtime GDM config at every boot. Fighting it is fragile and pointless.
 
-2. **Wayland breaks unattended remote-desktop, and the only workaround is invasive.** TeamViewer connects to the X server directly under Xorg. Under Wayland it goes through `xdg-desktop-portal`'s `RemoteDesktop` / `ScreenCast` consent dialog on every connection — and the freedesktop spec's only persistence mechanism is a single-use `restore_token` that gets invalidated on any display-topology change (e.g., HDMI hotplug, EDID change). Far too fragile for a real headless server.
+2. **Wayland breaks unattended remote-desktop, and the only workaround is invasive.** RustDesk connects to the X server directly under Xorg. Under Wayland it goes through `xdg-desktop-portal`'s `RemoteDesktop` / `ScreenCast` consent dialog on every connection — and the freedesktop spec's only persistence mechanism is a single-use `restore_token` that gets invalidated on any display-topology change (e.g., HDMI hotplug, EDID change). Far too fragile for a real headless server.
 
    I wrote and extensively audited the workaround: **[BigBIueWhale/ubuntu_patch_unattended_access](https://github.com/BigBIueWhale/ubuntu_patch_unattended_access)**. It's a source-level rebuild of `xdg-desktop-portal-gnome` that auto-clicks "Share" on every consent dialog (plus auto-picks the first monitor and force-enables "Allow Remote Interaction"). **It works.** I have it running on my other personal server. I would still not recommend it on a DMZ-exposed box. Lessons from the audit, so you can decide for yourself:
 
-   - The patch auto-approves **every** caller of `org.freedesktop.impl.portal.RemoteDesktop` / `ScreenCast`, not just TeamViewer. The GNOME backend uses `app_id` only for the dialog *heading text*, never for any access decision — so there is no scoping mechanism the patch could leave intact even in principle. Any flatpak or snap you ever install gains silent screen-capture and keystroke-injection through the portal, with no UI prompt. On stock GNOME the same flatpak would have to social-engineer you into clicking Share.
+   - The patch auto-approves **every** caller of `org.freedesktop.impl.portal.RemoteDesktop` / `ScreenCast`, not just RustDesk. The GNOME backend uses `app_id` only for the dialog *heading text*, never for any access decision — so there is no scoping mechanism the patch could leave intact even in principle. Any flatpak or snap you ever install gains silent screen-capture and keystroke-injection through the portal, with no UI prompt. On stock GNOME the same flatpak would have to social-engineer you into clicking Share.
    - The patch is a `meson` source rebuild against the matching upstream tag, then `ninja install` over `/usr/libexec/xdg-desktop-portal-gnome`. It must be `apt-mark hold`-pinned, otherwise the next `apt upgrade` of `xdg-desktop-portal-gnome` silently reverts it. Forgetting the hold across point releases also risks ABI breakage if `libgtk-4` / `libadwaita` change the dialog APIs the patch hooks into.
    - It only ever matters if you're on Wayland in the first place. The portal is a session-bus service, never reachable from the network — so a remote attacker who has not already obtained code execution as the desktop user cannot hit it whether the patch is on or off.
    - Reversible in one shot via `sudo apt install --reinstall xdg-desktop-portal-gnome`, then `sudo apt-mark unhold xdg-desktop-portal-gnome`.
@@ -58,9 +58,8 @@ Every apt package and every downloaded asset is pinned in [`scripts/lib/versions
 | CUDA Toolkit | `cuda-toolkit-13-0 = 13.0.3-1` |
 | Docker CE + plugins | Engine/CLI `29.8.1`; containerd `2.3.5`; Buildx `0.37.1`; Compose `5.5.1` (exact Docker noble package revisions in `versions.sh`) |
 | NVIDIA Container Toolkit | `nvidia-container-toolkit = 1.20.1-1` (and matching libs) |
-| TeamViewer | `15.83.3` (version-specific dl.teamviewer.com URL + SHA-256) |
 | OpenAI Codex CLI | `0.171.0` standalone release, and the same release on Codex's own local app-server daemon; default model `gpt-6.2-sol` |
-| Linux kernel | Not pinned: Ubuntu's HWE line, through `linux-generic-hwe-24.04`. [§20](#20-kernel-security-gate) proves from the running kernel's own code that it is safe to expose |
+| Linux kernel | Not pinned: Ubuntu's HWE line, through `linux-generic-hwe-24.04`. [§19](#19-kernel-security-gate) proves from the running kernel's own code that it is safe to expose |
 
 Install scripts source this file via `load_versions` (in [`scripts/lib/common.sh`](./scripts/lib/common.sh)) and pass the pins straight into `apt-get install -y package=version`. Downloads are SHA-256-verified against the same pins. The Docker installer refuses an installed component newer than its tested pin with an explicit stale-pin error; it never silently downgrades a newer host to make the file agree with reality.
 
@@ -131,7 +130,7 @@ Boot from the USB stick. In the live-image session before installation:
 After install completes and the box reboots:
 
 - The session lands at **Xorg automatically.** This is the gdm3 udev rule from [§0](#0-why-xorg-only) detecting the now-loaded `nvidia` kernel module and writing `PreferredDisplayServer=xorg` into `/run/gdm/custom.conf` at every boot. You don't have to do anything to get here — it's the default for any NVIDIA-on-noble-updates install since 2025-01-20. Verify with [§4](#4-validate-xorg-session) before proceeding.
-- The **GDM greeter (the login screen itself), however, is still Wayland by default** — that's a separate decision from the user-session policy. TeamViewer needs the greeter reachable too, and you'd be locked out remotely if autologin ever fails. We patch that in [§5](#5-gdm-greeter-on-xorg) by uncommenting `WaylandEnable=false` in `/etc/gdm3/custom.conf`.
+- The **GDM greeter (the login screen itself), however, is still Wayland by default** — that's a separate decision from the user-session policy. RustDesk needs the greeter reachable too, and you'd be locked out remotely if autologin ever fails. We patch that in [§5](#5-gdm-greeter-on-xorg) by uncommenting `WaylandEnable=false` in `/etc/gdm3/custom.conf`.
 
 After the first reboot, log into your account, open a terminal, and clone this repository to start running the numbered scripts.
 
@@ -265,7 +264,7 @@ If this fails, see [§0](#0-why-xorg-only).
 
 ## 5. GDM greeter on Xorg
 
-The gdm3 patch from [§0](#0-why-xorg-only) covers the **user session** but not the **GDM greeter** (the login screen itself, before any user logs in). The greeter still defaults to Wayland. TeamViewer needs the greeter on Xorg too — during the brief greeter window after each reboot it has no X server to attach to, and if autologin ever fails, you would be locked out remotely.
+The gdm3 patch from [§0](#0-why-xorg-only) covers the **user session** but not the **GDM greeter** (the login screen itself, before any user logs in). The greeter still defaults to Wayland. RustDesk needs the greeter on Xorg too — during the brief greeter window after each reboot it has no X server to attach to, and if autologin ever fails, you would be locked out remotely.
 
 Force the greeter to Xorg:
 
@@ -309,7 +308,7 @@ sudo bash scripts/05_install_openssh_server.sh
 
 Reference: [`scripts/05_install_openssh_server.sh`](./scripts/05_install_openssh_server.sh). Installs `openssh-server` and sets the authentication policy via `/etc/ssh/sshd_config.d/10-auth.conf`: **`PasswordAuthentication yes`, `PubkeyAuthentication no`** — password login, keys off — asserted with `sshd -T`. Reach the box from any device with just the account password (a phone running Termius, a MacBook, a Windows box with PuTTY); nothing to provision per device.
 
-It also pins the listener to **IPv4 only** via a `ssh.socket` drop-in, because this box disables IPv6 ([§16](#16-disable-ipv6)). The packaged socket binds both `0.0.0.0:22` and `[::]:22`; the empty `ListenStream=` clears that list and re-adds only the v4 listener. (`AddressFamily inet` in `sshd_config` would *not* do this — under socket activation the socket, not sshd, owns the bind.) The script verifies port 22 listens on `0.0.0.0` and **not** on `[::]`.
+It also pins the listener to **IPv4 only** via a `ssh.socket` drop-in, because this box disables IPv6 ([§15](#15-disable-ipv6)). The packaged socket binds both `0.0.0.0:22` and `[::]:22`; the empty `ListenStream=` clears that list and re-adds only the v4 listener. (`AddressFamily inet` in `sshd_config` would *not* do this — under socket activation the socket, not sshd, owns the bind.) The script verifies port 22 listens on `0.0.0.0` and **not** on `[::]`.
 
 `openssh-server` on 24.04 is **socket-activated**: `ssh.socket` listens from boot and spawns `ssh.service` per connection, so `systemctl is-active ssh.service` reading `inactive` between connections is correct, not a fault. The Settings → Sharing → Remote Login GUI toggle is a redundant no-op under socket activation; the script does neither.
 
@@ -391,7 +390,7 @@ Membership in the `docker` group is **root-equivalent**. Anyone who can write to
 
 Publishing a container port does not by itself give a remote client code execution, and a normal container is not equivalent to a host process. The relevant risk chain is narrower and concrete:
 
-1. This repository deliberately makes the machine the router's DMZ target; [§19](#19-router-dmz-configuration) forwards all incoming connections to it.
+1. This repository deliberately makes the machine the router's DMZ target; [§18](#18-router-dmz-configuration) forwards all incoming connections to it.
 2. A container port published without an explicit loopback address is consequently reachable from the public internet, as explained immediately above.
 3. If the program listening on that port has an exploitable defect, a remote client may obtain code execution **inside the container**.
 4. Docker containers share the host's Linux kernel. An attacker with that container foothold can therefore attempt to combine it with a kernel vulnerability to cross the container boundary and obtain host authority.
@@ -420,7 +419,7 @@ into a VM; kernel patching and the container controls below remain necessary.
 
 Default seccomp, AppArmor, dropped capabilities, and the absence of privileged mode remain important layers, but they are not substitutes for a patched host kernel. Before intentionally publishing a container service on this DMZ host:
 
-- apply available Ubuntu kernel security updates, reboot, and pass the [kernel security gate](#20-kernel-security-gate), which checks the **running** kernel;
+- apply available Ubuntu kernel security updates, reboot, and pass the [kernel security gate](#19-kernel-security-gate), which checks the **running** kernel;
 - retain Docker's default seccomp and AppArmor confinement, run the application as a non-root user, drop every unnecessary capability, and use `no-new-privileges` where compatible;
 - do not mount `/var/run/docker.sock`, host devices, or broad host directories into the container;
 - treat every writable bind mount as data the compromised container can alter, and expose only the specific port that is intentionally public; and
@@ -444,39 +443,17 @@ The container's `nvidia-smi` should print the same RTX and driver/CUDA version a
 
 ---
 
-## 13. TeamViewer
+## 13. Developer toolchain
 
 ```bash
-sudo bash scripts/10_install_teamviewer.sh
+sudo bash scripts/10_install_developer_toolchain.sh
 ```
 
-Reference: [`scripts/10_install_teamviewer.sh`](./scripts/10_install_teamviewer.sh). Downloads the **pinned TeamViewer `15.83.3`** from the version-specific `dl.teamviewer.com` URL — the plain `download.teamviewer.com` URL serves whatever is current and CANNOT be pinned; the version-specific path can. Verifies SHA-256, confirms `dpkg-deb --field` reports `Package=teamviewer` and `Version=15.81.5`, installs via `apt install ./<deb>`. Full client, not the host-only build.
-
-After install, `teamviewerd` listens on `127.0.0.1:5939` only (localhost). TeamViewer reaches its cloud relay infrastructure via outbound connections; no inbound exposure is required or desired. The script verifies the listener is on 127.0.0.1 and aborts loud if it ever appears on `0.0.0.0`.
-
-### Manual GUI steps after the script (cannot be automated)
-
-The `.deb` postinst enables `teamviewerd.service` for boot, but that alone is **not** enough — without the in-app autostart toggle below, `systemctl is-enabled teamviewerd` will happily report `enabled` while remote connections still fail after every reboot. Do all five.
-
-1. **Launch TeamViewer** from the Activities menu.
-2. **Accept the EULA.**
-3. **Extras → Options → General → check "Start TeamViewer with system."** TeamViewer prompts once for your sudo password and finishes wiring autostart end-to-end. This is the step that actually makes the box reachable after a reboot — the `.deb`'s `systemctl enable` is a necessary precondition, not a sufficient one.
-4. **Sign in to your TeamViewer account** in the main window and **grant Easy Access** to this device. Easy Access binds the device to the account, so it appears in your account's device list under its hostname — any TeamViewer client signed into the same account connects by clicking that entry, with no per-device password and no TeamViewer ID to type. (A separate permanent password under Settings → Security is the alternative path; not used on this box, since I always connect from clients signed into my own account.)
-5. **Harden the account — this is the real attack surface.** With Easy Access the *account* is the key to this box, so protect it like one: turn on **two-factor authentication** on the account *and* **two-factor for connections** (each inbound session must be approved on your phone); set the **Allowlist** (Extras → Options → Security → Block and Allowlist) to **only your own account**, so knowing this device's ID isn't enough to connect; disable the random/personal unattended password so account auth is the sole path; and enable connection/sign-in **email alerts** with **Trusted Devices** on. A strong OS password does nothing against a TeamViewer-account compromise — 2FA does.
-
----
-
-## 14. Developer toolchain
-
-```bash
-sudo bash scripts/11_install_developer_toolchain.sh
-```
-
-Reference: [`scripts/11_install_developer_toolchain.sh`](./scripts/11_install_developer_toolchain.sh). Installs four developer-toolchain components in sequence. All four are **intentionally unpinned** — each tracks its own upstream channel (apt, rustup, `uv self update`, `apt upgrade`), and pinning here would defeat the point. The script is idempotent: re-running updates each component in place rather than failing.
+Reference: [`scripts/10_install_developer_toolchain.sh`](./scripts/10_install_developer_toolchain.sh). Installs four developer-toolchain components in sequence. All four are **intentionally unpinned** — each tracks its own upstream channel (apt, rustup, `uv self update`, `apt upgrade`), and pinning here would defeat the point. The script is idempotent: re-running updates each component in place rather than failing.
 
 ### apt dev tools
 
-Stock Ubuntu Noble packages: `curl git gitk build-essential make cmake perl python3-pip net-tools`. The baseline that any future work on this box (compiling, troubleshooting the network, running random Python scripts, building C/C++) will need. Installing them up front saves a round of "command not found" surprises later. Pin pressure is appropriate for the security-relevant runtime stack (driver, CUDA, Docker, TeamViewer); these are convenience tools whose distro versions are fine.
+Stock Ubuntu Noble packages: `curl git gitk build-essential make cmake perl python3-pip net-tools`. The baseline that any future work on this box (compiling, troubleshooting the network, running random Python scripts, building C/C++) will need. Installing them up front saves a round of "command not found" surprises later. Pin pressure is appropriate for the security-relevant runtime stack (driver, CUDA, Docker); these are convenience tools whose distro versions are fine.
 
 A note on `python3-pip`: on Ubuntu 24.04+, the system Python interpreter is PEP 668 / EXTERNALLY-MANAGED, so `pip install` directly into the system interpreter is blocked by default. Use venvs (`python3 -m venv`) or, better, `uv` (next subsection).
 
@@ -520,31 +497,31 @@ After install, future `apt upgrade` keeps VS Code current automatically.
 
 ---
 
-## 15. EDID DisplayPort emulator (hardware)
+## 14. EDID DisplayPort emulator (hardware)
 
-When the physical monitor is powered off, both Xorg and Wayland drop the GPU's display output and render a black screen — TeamViewer connects to a session with no pixels. The fix is a hardware **EDID DisplayPort emulator** (~$10 on Amazon): a small dongle that plugs into a free DisplayPort or HDMI on the GPU and presents a permanent fake EDID, making the GPU believe a monitor is always connected.
+When the physical monitor is powered off, both Xorg and Wayland drop the GPU's display output and render a black screen — RustDesk connects to a session with no pixels. The fix is a hardware **EDID DisplayPort emulator** (~$10 on Amazon): a small dongle that plugs into a free DisplayPort or HDMI on the GPU and presents a permanent fake EDID, making the GPU believe a monitor is always connected.
 
 This is hardware, not software — no script. Buy one and plug it in.
 
 ---
 
-## 16. Disable IPv6
+## 15. Disable IPv6
 
 This box is reachable from the internet on its static IPv4 through the DMZ; its globally-routable IPv6 addresses would be a second, un-NAT'd front door that nothing here needs. Turn IPv6 off at the kernel before exposure:
 
 ```bash
-sudo bash scripts/12_disable_ipv6.sh   # edits GRUB; prints "reboot required"
+sudo bash scripts/11_disable_ipv6.sh   # edits GRUB; prints "reboot required"
 sudo reboot                            # removes IPv6 at the kernel on this boot
-sudo bash scripts/12_disable_ipv6.sh   # re-run after reboot to validate
+sudo bash scripts/11_disable_ipv6.sh   # re-run after reboot to validate
 ```
 
-Reference: [`scripts/12_disable_ipv6.sh`](./scripts/12_disable_ipv6.sh). Adds the kernel boot parameter `ipv6.disable=1` to `GRUB_CMDLINE_LINUX`, regenerates and verifies `grub.cfg`, and removes any superseded `net.ipv6.conf.*.disable_ipv6` sysctl drop-in. A sysctl drop-in does **not** work here: `systemd-sysctl` runs before NetworkManager configures `eno1`, and NM resets the per-interface `disable_ipv6` back to `0` on every activation (SLAAC then re-adds the global addresses, even after a reboot — see [systemd #33762](https://github.com/systemd/systemd/issues/33762)); the kernel parameter stops the v6 stack from initializing at all. Being a boot parameter, it takes effect on the **next reboot**: the script configures and verifies it, then validates the live result when re-run after rebooting. sshd is already pinned IPv4-only in [§8](#8-openssh-server) — the script refuses to proceed if anything is still bound on `[::]:22` — so this disables no listening service. Idempotent.
+Reference: [`scripts/11_disable_ipv6.sh`](./scripts/11_disable_ipv6.sh). Adds the kernel boot parameter `ipv6.disable=1` to `GRUB_CMDLINE_LINUX`, regenerates and verifies `grub.cfg`, and removes any superseded `net.ipv6.conf.*.disable_ipv6` sysctl drop-in. A sysctl drop-in does **not** work here: `systemd-sysctl` runs before NetworkManager configures `eno1`, and NM resets the per-interface `disable_ipv6` back to `0` on every activation (SLAAC then re-adds the global addresses, even after a reboot — see [systemd #33762](https://github.com/systemd/systemd/issues/33762)); the kernel parameter stops the v6 stack from initializing at all. Being a boot parameter, it takes effect on the **next reboot**: the script configures and verifies it, then validates the live result when re-run after rebooting. sshd is already pinned IPv4-only in [§8](#8-openssh-server) — the script refuses to proceed if anything is still bound on `[::]:22` — so this disables no listening service. Idempotent.
 
 ---
 
-## 17. Network security verification
+## 16. Network security verification
 
-Run the local audit now, while it still sits on a DHCP address — before it takes its public-facing static IP in [§18](#18-static-ip) and the DMZ goes live:
+Run the local audit now, while it still sits on a DHCP address — before it takes its public-facing static IP in [§17](#17-static-ip) and the DMZ goes live:
 
 ```bash
 sudo python3 ./network_security/verify_network_security.py
@@ -573,20 +550,20 @@ Reference: [`network_security/remote_port_tester.py`](./network_security/remote_
 
 ---
 
-## 18. Static IP
+## 17. Static IP
 
-Everything up to here hardened the box while it sat on a DHCP lease — present on the LAN, but unreachable from the internet. This step is deliberately last, because the router's DMZ forwards every inbound connection to one fixed IP, so **the moment this box claims that IP it is live on the public internet.** Doing it now — after the hardening steps and the local audit in [§17](#17-network-security-verification) — means the box is already locked down the instant it is exposed, not part-way through setup.
+Everything up to here hardened the box while it sat on a DHCP lease — present on the LAN, but unreachable from the internet. This step is deliberately last, because the router's DMZ forwards every inbound connection to one fixed IP, so **the moment this box claims that IP it is live on the public internet.** Doing it now — after the hardening steps and the local audit in [§16](#16-network-security-verification) — means the box is already locked down the instant it is exposed, not part-way through setup.
 
-**Pass the [kernel security gate](#20-kernel-security-gate) first.** This script runs the same check, and refuses to take the address on an unfixed kernel. A second box on the LAN that is not the DMZ target can skip it with `ALLOW_UNFIXED_KERNEL=1`. Never do that on the DMZ target.
+**Pass the [kernel security gate](#19-kernel-security-gate) first.** This script runs the same check, and refuses to take the address on an unfixed kernel. A second box on the LAN that is not the DMZ target can skip it with `ALLOW_UNFIXED_KERNEL=1`. Never do that on the DMZ target.
 
 Set a static IPv4 on the Ethernet interface, then disable Wi-Fi so the box lives on the wire:
 
 ```bash
-sudo bash scripts/13_set_static_ip.sh                   # defaults to 10.0.0.200
-sudo bash scripts/13_set_static_ip.sh 10.0.0.199        # explicit (e.g., second box on same LAN)
+sudo bash scripts/12_set_static_ip.sh                   # defaults to 10.0.0.200
+sudo bash scripts/12_set_static_ip.sh 10.0.0.199        # explicit (e.g., second box on same LAN)
 ```
 
-Reference: [`scripts/13_set_static_ip.sh`](./scripts/13_set_static_ip.sh). All validation runs up front before anything is touched: Ubuntu noble with NetworkManager as the sole network manager (no rival `systemd-networkd`); the target IP is well-formed (no network/broadcast/loopback values); exactly one *hardware* Ethernet device (Docker veth pairs filtered out) with exactly one active wired connection bound to it; the Ethernet link has carrier (cable plugged in); a default route runs through that Ethernet interface and its gateway is reachable; the target IP is on the same /24 as the gateway; and the target IP doesn't currently respond to ping (not in use by another host). After validation, the script switches the Ethernet profile from DHCP to manual and cycles the connection — Wi-Fi, if still up, carries traffic during the brief Ethernet-down window — then verifies end-to-end on Ethernet: the target IP is held only by Ethernet, the kernel routes outbound via Ethernet, and the gateway and internet both answer when pinged bound to the Ethernet interface. Any failure rolls the profile back to DHCP automatically. Re-running once the static IP is already in place is a no-op.
+Reference: [`scripts/12_set_static_ip.sh`](./scripts/12_set_static_ip.sh). All validation runs up front before anything is touched: Ubuntu noble with NetworkManager as the sole network manager (no rival `systemd-networkd`); the target IP is well-formed (no network/broadcast/loopback values); exactly one *hardware* Ethernet device (Docker veth pairs filtered out) with exactly one active wired connection bound to it; the Ethernet link has carrier (cable plugged in); a default route runs through that Ethernet interface and its gateway is reachable; the target IP is on the same /24 as the gateway; and the target IP doesn't currently respond to ping (not in use by another host). After validation, the script switches the Ethernet profile from DHCP to manual and cycles the connection — Wi-Fi, if still up, carries traffic during the brief Ethernet-down window — then verifies end-to-end on Ethernet: the target IP is held only by Ethernet, the kernel routes outbound via Ethernet, and the gateway and internet both answer when pinged bound to the Ethernet interface. Any failure rolls the profile back to DHCP automatically. Re-running once the static IP is already in place is a no-op.
 
 Only after the static IP verifies does the script disable the Wi-Fi radio with `nmcli radio wifi off`, writing `WirelessEnabled=false` to `/var/lib/NetworkManager/NetworkManager.state` so it survives reboots. That final step is warn-only: once the static IP is committed, a radio-toggle anomaly does not fail the run. Wi-Fi is reversible at any time, with no other changes:
 
@@ -594,27 +571,27 @@ Only after the static IP verifies does the script disable the Wi-Fi radio with `
 sudo nmcli radio wifi on
 ```
 
-If your router's DMZ already targets this IP, the box is now live on the public internet — go straight to the external verification in [§19](#19-router-dmz-configuration). If it doesn't yet, set it there.
+If your router's DMZ already targets this IP, the box is now live on the public internet — go straight to the external verification in [§18](#18-router-dmz-configuration). If it doesn't yet, set it there.
 
 ---
 
-## 19. Router DMZ configuration
+## 18. Router DMZ configuration
 
-Manual step on the router admin UI. Point the DMZ host at the static IP from [§18](#18-static-ip) — or, if it already points there, just confirm it. Verify the router forwards all incoming connections (TCP, UDP, ICMP) to that IP.
+Manual step on the router admin UI. Point the DMZ host at the static IP from [§17](#17-static-ip) — or, if it already points there, just confirm it. Verify the router forwards all incoming connections (TCP, UDP, ICMP) to that IP.
 
-The box is now on the public internet — it became reachable the moment it claimed the IP in [§18](#18-static-ip). Re-run the external port tester from [§17](#17-network-security-verification), off-LAN, to confirm only port 22 (SSH) answers.
+The box is now on the public internet — it became reachable the moment it claimed the IP in [§17](#17-static-ip). Re-run the external port tester from [§16](#16-network-security-verification), off-LAN, to confirm only port 22 (SSH) answers.
 
 ---
 
-## 20. Kernel security gate
+## 19. Kernel security gate
 
 ```bash
-sudo bash scripts/14_verify_kernel_fixes.sh
+sudo bash scripts/13_verify_kernel_fixes.sh
 ```
 
-Run this after the last reboot in [§16](#16-disable-ipv6), before [§18](#18-static-ip), and again after any kernel update. [`scripts/13_set_static_ip.sh`](./scripts/13_set_static_ip.sh) runs the same check and refuses to put an unfixed kernel on the internet.
+Run this after the last reboot in [§15](#15-disable-ipv6), before [§17](#17-static-ip), and again after any kernel update. [`scripts/12_set_static_ip.sh`](./scripts/12_set_static_ip.sh) runs the same check and refuses to put an unfixed kernel on the internet.
 
-Reference: [`scripts/14_verify_kernel_fixes.sh`](./scripts/14_verify_kernel_fixes.sh). It reads the machine code of the running kernel from live memory, and of every other installed kernel from its image, because a version number only says what a package claims. It fails if the running kernel or the kernel GRUB boots next lacks a known fix, and it warns about older kernels, which boot only if chosen by hand. Something it can't read counts as not fixed. Known fixes are listed in [`scripts/lib/kernel_fix_check.py`](./scripts/lib/kernel_fix_check.py).
+Reference: [`scripts/13_verify_kernel_fixes.sh`](./scripts/13_verify_kernel_fixes.sh). It reads the machine code of the running kernel from live memory, and of every other installed kernel from its image, because a version number only says what a package claims. It fails if the running kernel or the kernel GRUB boots next lacks a known fix, and it warns about older kernels, which boot only if chosen by hand. Something it can't read counts as not fixed. Known fixes are listed in [`scripts/lib/kernel_fix_check.py`](./scripts/lib/kernel_fix_check.py).
 
 If it fails, take the normal route first:
 
@@ -628,7 +605,7 @@ If that brings no fixed kernel, Ubuntu hasn't published one yet. Use the emergen
 
 ### Emergency upgrade, 2026-11-02: CVE-2026-98432
 
-**The bug.** [CVE-2026-98432](https://kernel.googlesource.com/pub/scm/linux/security/vulns/+/refs/heads/master/cve/published/2026/CVE-2026-98432.mbox) is a use-after-free in the kernel's IPv4 TCP code. `inet_sock_destruct` and `tcp_v4_reqsk_destructor` freed a socket's IP options straight away, instead of after an RCU grace period. On 2026-11-01 a remote-root exploit was reported against a Multipath TCP listener. The underlying bug doesn't need Multipath TCP, and this repository deliberately puts a machine on the public internet ([§19](#19-router-dmz-configuration)), so it was treated as an emergency. No attack on the reference server was seen or demonstrated.
+**The bug.** [CVE-2026-98432](https://kernel.googlesource.com/pub/scm/linux/security/vulns/+/refs/heads/master/cve/published/2026/CVE-2026-98432.mbox) is a use-after-free in the kernel's IPv4 TCP code. `inet_sock_destruct` and `tcp_v4_reqsk_destructor` freed a socket's IP options straight away, instead of after an RCU grace period. On 2026-11-01 a remote-root exploit was reported against a Multipath TCP listener. The underlying bug doesn't need Multipath TCP, and this repository deliberately puts a machine on the public internet ([§18](#18-router-dmz-configuration)), so it was treated as an emergency. No attack on the reference server was seen or demonstrated.
 
 **Why normal updates weren't enough.** The reference server ran `7.0.0-38`, and `7.0.0-42`, the newest kernel in `noble-updates`, lacked the fix too. Canonical's fixed `7.0.0-43.43~24.04.1` existed only in its kernel team's staging archive, so waiting wasn't acceptable and rebooting into `-42` would have fixed nothing.
 
@@ -645,7 +622,7 @@ Every step was published to Git before and after it ran, with root holding no Gi
 
 **The record.** The analysis of the bug and the tested upgrade process are public in [BigBIueWhale/cve-2026-98432-kernel-upgrade](https://github.com/BigBIueWhale/cve-2026-98432-kernel-upgrade). To run it, see [`kernel-upgrade/PROCEDURE.md`](https://github.com/BigBIueWhale/cve-2026-98432-kernel-upgrade/blob/main/kernel-upgrade/PROCEDURE.md). The reference server's own evidence stays private.
 
-**What changed here.** This gate now exists because provisioning used to finish without ever checking the kernel, so a new machine would have looked complete while vulnerable. Run [§9](#9-nvidia-driver-and-kernel-module) on a machine like this one, reboot, and this gate tells you whether the kernel is safe before [§18](#18-static-ip) puts it online.
+**What changed here.** This gate now exists because provisioning used to finish without ever checking the kernel, so a new machine would have looked complete while vulnerable. Run [§9](#9-nvidia-driver-and-kernel-module) on a machine like this one, reboot, and this gate tells you whether the kernel is safe before [§17](#17-static-ip) puts it online.
 
 ---
 
@@ -666,7 +643,7 @@ Every step was published to Git before and after it ran, with root holding no Gi
 ├── scripts/
 │   ├── lib/
 │   │   ├── common.sh                          # shared helpers; sourced by all numbered scripts
-│   │   ├── kernel_fix_check.py                # reads fixes from kernel machine code (see §20)
+│   │   ├── kernel_fix_check.py                # reads fixes from kernel machine code (see §19)
 │   │   └── versions.sh                        # pinned versions of every package/asset (see §0a)
 │   ├── 00_install_claude_code.sh              # §3
 │   ├── 00_install_antigravity_cli.sh          # §3b
@@ -679,12 +656,11 @@ Every step was published to Git before and after it ran, with root holding no Gi
 │   ├── 07_install_cuda_toolkit.sh             # §10
 │   ├── 08_install_docker.sh                   # §11
 │   ├── 09_install_nvidia_container_toolkit.sh # §12
-│   ├── 10_install_teamviewer.sh               # §13
-│   ├── 11_install_developer_toolchain.sh      # §14
-│   ├── 12_disable_ipv6.sh                      # §16
-│   ├── 13_set_static_ip.sh                    # §18
-│   └── 14_verify_kernel_fixes.sh              # §20, run before §18
-├── network_security/                          # §17, audit and verify tools
+│   ├── 10_install_developer_toolchain.sh      # §13
+│   ├── 11_disable_ipv6.sh                      # §15
+│   ├── 12_set_static_ip.sh                    # §17
+│   └── 13_verify_kernel_fixes.sh              # §19, run before §17
+├── network_security/                          # §16, audit and verify tools
 │   ├── README.md
 │   ├── verify_network_security.py
 │   ├── apply_vmware_firewall.py

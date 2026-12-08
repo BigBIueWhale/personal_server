@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/14_verify_kernel_fixes.sh — the kernel security gate.
+# scripts/13_verify_kernel_fixes.sh — the kernel security gate.
 #
 # Proves from machine code that the running kernel, and the kernel GRUB boots next,
 # contain the security fixes this host needs. A version number would only say what
@@ -11,7 +11,7 @@
 # Read-only, and safe to run at any time.
 #
 # Usage:
-#   sudo bash scripts/14_verify_kernel_fixes.sh
+#   sudo bash scripts/13_verify_kernel_fixes.sh
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 . "$SCRIPT_DIR/lib/common.sh"

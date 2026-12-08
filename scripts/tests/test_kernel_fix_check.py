@@ -87,11 +87,11 @@ class Parsing(unittest.TestCase):
 
 class RealMachine(unittest.TestCase):
     def test_the_script_is_valid_shell(self):
-        script = Path(__file__).resolve().parents[1] / '14_verify_kernel_fixes.sh'
+        script = Path(__file__).resolve().parents[1] / '13_verify_kernel_fixes.sh'
         self.assertEqual(subprocess.run(['bash', '-n', script], check=False).returncode, 0)
 
     def test_taking_the_public_address_goes_through_the_gate(self):
-        script = (Path(__file__).resolve().parents[1] / '13_set_static_ip.sh').read_text()
+        script = (Path(__file__).resolve().parents[1] / '12_set_static_ip.sh').read_text()
         gate_at = script.index('lib/kernel_fix_check.py')
         self.assertLess(gate_at, script.index('phase 2'), 'The gate must run before anything is changed.')
         self.assertIn('ALLOW_UNFIXED_KERNEL', script)
