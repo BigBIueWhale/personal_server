@@ -58,7 +58,7 @@ Every apt package and every downloaded asset is pinned in [`scripts/lib/versions
 | CUDA Toolkit | `cuda-toolkit-13-0 = 13.0.3-1` |
 | Docker CE + plugins | Engine/CLI `29.8.1`; containerd `2.3.5`; Buildx `0.37.1`; Compose `5.5.1` (exact Docker noble package revisions in `versions.sh`) |
 | NVIDIA Container Toolkit | `nvidia-container-toolkit = 1.20.1-1` (and matching libs) |
-| OpenAI Codex CLI | `0.171.0` standalone release, and the same release on Codex's own local app-server daemon; default model `gpt-6.2-sol` |
+| OpenAI Codex CLI | `0.177.1` standalone release, and the same release on Codex's own local app-server daemon; default model `gpt-6.2-sol` |
 | Linux kernel | Not pinned: Ubuntu's HWE line, through `linux-generic-hwe-24.04`. [§19](#19-kernel-security-gate) proves from the running kernel's own code that it is safe to expose |
 
 Install scripts source this file via `load_versions` (in [`scripts/lib/common.sh`](./scripts/lib/common.sh)) and pass the pins straight into `apt-get install -y package=version`. Downloads are SHA-256-verified against the same pins. The Docker installer refuses an installed component newer than its tested pin with an explicit stale-pin error; it never silently downgrades a newer host to make the file agree with reality.

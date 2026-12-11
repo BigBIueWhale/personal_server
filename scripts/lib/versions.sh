@@ -108,4 +108,4 @@ CUDA_SMOKE_TEST_IMAGE=nvidia/cuda:12.8.0-base-ubuntu24.04
 # packages and re-asserts this exact version whenever it runs. A daemon NEWER
 # than this pin (for example after a hand-run `codex app-server daemon update`)
 # makes the next run refuse, never downgrade: bump this pin, then re-run.
-CODEX_CLI_VERSION=0.171.0
+CODEX_CLI_VERSION=0.177.1
