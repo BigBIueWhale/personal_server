@@ -29,9 +29,10 @@
 #       surveys, `/feedback` transcript uploads, and memory sync to the
 #       account. Marker text is fixed and the block is verified byte-for-byte
 #       on re-run.
-#   (d) settings.json: merge twenty-five managed keys (fifteen top-level, two
-#       under permissions, eight under env) into
-#       /home/<user>/.claude/settings.json for Opus 5.6 (1M context),
+#   (d) settings.json: merge twenty-six managed keys (fifteen top-level, two
+#       under permissions, eight under env, one under modelSettings) into
+#       /home/<user>/.claude/settings.json for Opus 5.6 (1M context, and
+#       auto-compaction at 1M rather than Claude Code's own 400K),
 #       Extra-high effort, full autonomy (permissions.defaultMode =
 #       "bypassPermissions", permissions.denyInsteadOfPrompting = true,
 #       skipDangerousModePermissionPrompt = true, switchModelsOnFlag =
@@ -469,6 +470,11 @@ WANT_ENV = {
     "DISABLE_FEEDBACK_COMMAND": "1",
     "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
 }
+# Per model, under the canonical name (no [1m]), where /autocompact saves it.
+# Only the keys named here are managed: /effort saves its level in the same entry.
+WANT_MODEL_SETTINGS = {
+    "claude-opus-5-6": {"autoCompactWindow": 1000000},
+}
 # Values earlier revisions wrote that this one changes, all of them per key: the
 # Opus 5.5 model IDs, with [1m] and (before that) without, and
 # CLAUDE_CODE_SUBAGENT_MODEL_FORCE "1", now "0".
@@ -512,6 +518,12 @@ if not isinstance(permissions, dict):
 env = data.get("env", {})
 if not isinstance(env, dict):
     fail(f"[fatal] {src} has 'env' but it is not a JSON object (got {type(env).__name__})")
+model_settings = data.get("modelSettings", {})
+if not isinstance(model_settings, dict):
+    fail(f"[fatal] {src} has 'modelSettings' but it is not a JSON object (got {type(model_settings).__name__})")
+for m in WANT_MODEL_SETTINGS:
+    if not isinstance(model_settings.get(m, {}), dict):
+        fail(f"[fatal] {src} has 'modelSettings.{m}' but it is not a JSON object (got {type(model_settings[m]).__name__})")
 
 # Each managed key on its own: absent, the wanted value, or a value an earlier
 # revision wrote. A file can hold a mix -- /model writes the model key
@@ -529,13 +541,18 @@ conflicts += [f"  permissions.{k}: have {permissions[k]!r}, want {v!r}"
 conflicts += [f"  env.{k}: have {env[k]!r}, want {v!r}"
               for k, v in WANT_ENV.items()
               if k in env and not same(env[k], v) and not previous_value(env, PREVIOUS_ENV, k)]
+conflicts += [f"  modelSettings.{m}.{k}: have {model_settings[m][k]!r}, want {v!r}"
+              for m, want in WANT_MODEL_SETTINGS.items()
+              for k, v in want.items()
+              if k in model_settings.get(m, {}) and not same(model_settings[m][k], v)]
 if conflicts:
     fail(f"[fatal] existing values in {src} differ from what this script wants:",
          *conflicts,
          "Refusing to overwrite. To proceed: open the file by hand,",
          "either change the values to the wanted ones or delete the",
          "conflicting keys, then re-run this script.")
-if holds(data, WANT) and holds(permissions, WANT_PERMISSIONS) and holds(env, WANT_ENV):
+if (holds(data, WANT) and holds(permissions, WANT_PERMISSIONS) and holds(env, WANT_ENV)
+        and all(holds(model_settings.get(m, {}), want) for m, want in WANT_MODEL_SETTINGS.items())):
     state = "current"
 elif (any(previous_value(data, PREVIOUS, k) and not same(data[k], v) for k, v in WANT.items())
         or any(previous_value(env, PREVIOUS_ENV, k) and not same(env[k], v) for k, v in WANT_ENV.items())):
@@ -550,6 +567,9 @@ if mode == "write":
     data["permissions"] = permissions
     env.update(WANT_ENV)
     data["env"] = env
+    for m, want in WANT_MODEL_SETTINGS.items():
+        model_settings.setdefault(m, {}).update(want)
+    data["modelSettings"] = model_settings
     with open(sys.argv[3], "w") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
@@ -716,6 +736,16 @@ esac
 #     env.CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY = "1"
 #     env.DISABLE_FEEDBACK_COMMAND         = "1"
 #     env.CLAUDE_CODE_DISABLE_ORG_MEMORY   = "1"
+#
+# Managed keys (under modelSettings):
+#     modelSettings.claude-opus-5-6.autoCompactWindow = 1000000
+#         Unset, Claude Code's `auto` window summarizes the conversation near
+#         400K tokens, even with the 1M context. With 1000000 it runs at about
+#         967K. The size is saved per model version, so a new Opus starts on
+#         `auto` again until it gets its own entry. Everything else under
+#         modelSettings, such as other models or an effort level saved by
+#         /effort, is left as it is.
+#         https://code.claude.com/docs/en/model-config#set-the-auto-compact-window
 #
 # Behavior on re-run: each managed key is checked individually. If absent
 # we set it; if present with the right value we leave it alone; if

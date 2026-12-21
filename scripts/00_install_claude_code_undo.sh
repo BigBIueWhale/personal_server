@@ -7,7 +7,7 @@
 #   (e) ~/.claude/CLAUDE.md: deletes the file ONLY IF it exists with the
 #       exact byte content the install script writes (335 bytes, ending in
 #       'patterns.\n').
-#   (d) ~/.claude/settings.json: removes the twenty-five managed keys
+#   (d) ~/.claude/settings.json: removes the twenty-six managed keys
 #       (fifteen top-level: model, effortLevel, showThinkingSummaries,
 #       skipDangerousModePermissionPrompt, switchModelsOnFlag,
 #       feedbackDrafts, feedbackSurveyRate, spinnerTipsEnabled,
@@ -18,14 +18,16 @@
 #       CLAUDE_CODE_EFFORT_LEVEL, CLAUDE_CODE_SUBAGENT_MODEL,
 #       CLAUDE_CODE_SUBAGENT_MODEL_FORCE, CLAUDE_CODE_MAX_OUTPUT_TOKENS,
 #       DISABLE_ERROR_REPORTING, CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY,
-#       DISABLE_FEEDBACK_COMMAND, CLAUDE_CODE_DISABLE_ORG_MEMORY). Removing
+#       DISABLE_FEEDBACK_COMMAND, CLAUDE_CODE_DISABLE_ORG_MEMORY; one under
+#       modelSettings, in MODEL's own entry: autoCompactWindow). Removing
 #       the account-isolation keys returns those features to Claude Code's
 #       defaults.
 #       Refuses if ANY managed key is missing, or has a value other than the
 #       install script's WANT. Unmanaged keys you have added (e.g. theme,
-#       tui, enabledPlugins) are preserved untouched. If the permissions or
-#       env block becomes empty after removal, that subtree key itself is
-#       also removed.
+#       tui, enabledPlugins, other models' entries under modelSettings) are
+#       preserved untouched. If the permissions, env or modelSettings block,
+#       or MODEL's entry in the last, becomes empty after removal, that
+#       subtree key itself is also removed.
 #   (c) ~/.bashrc marker-bracketed env block: removes the exact byte
 #       sequence (leading newline + 15-line block + trailing newline) the
 #       install script appended. Refuses unless that byte sequence appears
@@ -226,9 +228,9 @@ STEP_B_APPEND = (
 def same(a, b):
     return type(a) is type(b) and a == b
 
-# Same WANT/WANT_PERMISSIONS/WANT_ENV constants as the install script.
-# MODEL is the only one that varies per install-script version; the other
-# fourteen are stable.
+# Same WANT/WANT_PERMISSIONS/WANT_ENV/WANT_MODEL_SETTINGS constants as the
+# install script. MODEL is the only value that varies per install-script
+# version; the others are stable.
 WANT = {
     "model":                             MODEL,
     "effortLevel":                       "xhigh",
@@ -259,6 +261,11 @@ WANT_ENV = {
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1",
     "DISABLE_FEEDBACK_COMMAND":           "1",
     "CLAUDE_CODE_DISABLE_ORG_MEMORY":     "1",
+}
+# modelSettings is keyed by the canonical model name, without the [1m] suffix.
+CANONICAL_MODEL = MODEL.split("[", 1)[0]
+WANT_MODEL_SETTINGS = {
+    CANONICAL_MODEL: {"autoCompactWindow": 1000000},
 }
 
 # ---------------------------------------------------------------------------
@@ -295,9 +302,9 @@ if n_b > 1:
     )
 
 # (d) settings.json: must exist, parse as a JSON object, contain every
-# managed key (top-level, permissions.*, and env.*) with EXACTLY the install
-# script's WANT value. ALSO refuses if permissions or env is missing entirely
-# (install always sets them).
+# managed key (top-level, permissions.*, env.*, and modelSettings.MODEL.*) with
+# EXACTLY the install script's WANT value. ALSO refuses if permissions, env or
+# modelSettings is missing entirely (install always sets them).
 settings_data = None
 if not os.path.isfile(SETTINGS):
     problems.append(
@@ -361,6 +368,28 @@ else:
                         f"(d) {SETTINGS}: env.{k} has value "
                         f"{env[k]!r}, expected {want_v!r}"
                     )
+        model_settings = settings_data.get("modelSettings")
+        if not isinstance(model_settings, dict):
+            problems.append(
+                f"(d) {SETTINGS}: modelSettings is missing or not a JSON object "
+                f"(install script always creates it, with an entry for its model)"
+            )
+        else:
+            for m, want in WANT_MODEL_SETTINGS.items():
+                entry = model_settings.get(m)
+                if not isinstance(entry, dict):
+                    problems.append(
+                        f"(d) {SETTINGS}: modelSettings.{m} is missing or not a JSON object"
+                    )
+                    continue
+                for k, want_v in want.items():
+                    if k not in entry:
+                        problems.append(f"(d) {SETTINGS}: modelSettings.{m}.{k} is missing")
+                    elif not same(entry[k], want_v):
+                        problems.append(
+                            f"(d) {SETTINGS}: modelSettings.{m}.{k} has value "
+                            f"{entry[k]!r}, expected {want_v!r}"
+                        )
     elif settings_data is not None:
         problems.append(f"(d) {SETTINGS}: top-level is not a JSON object")
 
@@ -394,7 +423,7 @@ if problems:
 print("[info] Phase 1: all preconditions verified.")
 print(f"[info]   (c) ~/.bashrc: marker block present exactly once ({len(STEP_C_APPEND)} bytes)")
 print(f"[info]   (b) ~/.bashrc: PATH addition present: {'yes' if n_b == 1 else 'no (install skipped step b)'}")
-print(f"[info]   (d) {SETTINGS}: all 25 managed keys match install WANT")
+print(f"[info]   (d) {SETTINGS}: all 26 managed keys match install WANT")
 print(f"[info]   (e) {CLAUDEMD}: byte-for-byte match ({len(claudemd_text)} bytes)")
 
 # ---------------------------------------------------------------------------
@@ -427,10 +456,10 @@ def atomic_write(path, content):
 os.unlink(CLAUDEMD)
 print(f"[info]   (e) deleted {CLAUDEMD}")
 
-# (d) settings.json — strip the twenty-four managed keys. Preserves insertion
+# (d) settings.json — strip the twenty-six managed keys. Preserves insertion
 # order of unmanaged keys (Python 3.7+ dict preserves insertion order, and
-# pop() does not reorder remaining items). Drops the permissions / env
-# subtrees only if they become empty after removing managed keys.
+# pop() does not reorder remaining items). Drops the permissions / env /
+# modelSettings subtrees only if they become empty after removing managed keys.
 for k in WANT:
     settings_data.pop(k, None)
 permissions_block = settings_data.get("permissions", {})
@@ -443,6 +472,14 @@ for k in WANT_ENV:
     env_block.pop(k, None)
 if not env_block:
     settings_data.pop("env", None)
+model_settings_block = settings_data.get("modelSettings", {})
+for m, want in WANT_MODEL_SETTINGS.items():
+    for k in want:
+        model_settings_block[m].pop(k, None)
+    if not model_settings_block[m]:
+        del model_settings_block[m]
+if not model_settings_block:
+    settings_data.pop("modelSettings", None)
 
 # Same dump format the install script uses: indent=2, sort_keys=False,
 # trailing newline. Re-parse before swapping in (sanity check).
@@ -450,7 +487,7 @@ new_settings_text = json.dumps(settings_data, indent=2, sort_keys=False) + "\n"
 json.loads(new_settings_text)
 atomic_write(SETTINGS, new_settings_text)
 remaining_keys = list(settings_data.keys())
-print(f"[info]   (d) stripped 24 managed keys from {SETTINGS};"
+print(f"[info]   (d) stripped 26 managed keys from {SETTINGS};"
       f" remaining unmanaged keys: {remaining_keys or '(none)'}")
 
 # (c)+(b) ~/.bashrc — remove the marker block append, and (if present)
@@ -491,6 +528,10 @@ if "env" in after:
     for k in WANT_ENV:
         if k in after["env"]:
             sys.exit(f"[fatal] post-state: env.{k} still present in {SETTINGS}")
+for m, want in WANT_MODEL_SETTINGS.items():
+    for k in want:
+        if k in after.get("modelSettings", {}).get(m, {}):
+            sys.exit(f"[fatal] post-state: modelSettings.{m}.{k} still present in {SETTINGS}")
 if os.path.exists(CLAUDEMD):
     sys.exit(f"[fatal] post-state: {CLAUDEMD} still exists")
 
