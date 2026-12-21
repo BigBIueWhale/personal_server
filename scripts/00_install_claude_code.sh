@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/00_install_claude_code.sh — install Claude Code CLI and configure
 # Extra-high effort, full autonomy (bypassPermissions), and privacy/anti-nag
-# defaults for Opus 5.5 with 1M context (claude-opus-5-5[1m]).
+# defaults for Opus 5.6 with 1M context (claude-opus-5-6[1m]).
 #
 # WHY THIS IS THE FIRST SCRIPT
 # ----------------------------
@@ -22,7 +22,7 @@
 #       .bashrc (so subsequent terminal sessions can run `claude`). Skipped
 #       if any `export PATH=…` line already references `.local/bin`.
 #   (c) bashrc env block: append a marker-delimited block to
-#       /home/<user>/.bashrc with eight env exports that set Opus 5.5 (1M
+#       /home/<user>/.bashrc with eight env exports that set Opus 5.6 (1M
 #       context) as the default model of the main session and of every
 #       subagent that names no model of its own, Extra-high effort, the 128K
 #       output ceiling, and opt-outs for error reporting, feedback
@@ -31,7 +31,7 @@
 #       on re-run.
 #   (d) settings.json: merge twenty-five managed keys (fifteen top-level, two
 #       under permissions, eight under env) into
-#       /home/<user>/.claude/settings.json for Opus 5.5 (1M context),
+#       /home/<user>/.claude/settings.json for Opus 5.6 (1M context),
 #       Extra-high effort, full autonomy (permissions.defaultMode =
 #       "bypassPermissions", permissions.denyInsteadOfPrompting = true,
 #       skipDangerousModePermissionPrompt = true, switchModelsOnFlag =
@@ -130,16 +130,16 @@ CLAUDE_BIN="$LOCAL_BIN/claude"
 # history; values are verified against Anthropic's current docs):
 #
 #   CLAUDE_CODE_EFFORT_LEVEL=xhigh
-#       The environment variable sets Extra-high effort for Opus 5.5 in
-#       terminal and GUI launches, including subagents. Opus 5.5 otherwise
+#       The environment variable sets Extra-high effort for Opus 5.6 in
+#       terminal and GUI launches, including subagents. Opus 5.6 otherwise
 #       defaults to `medium`.
 #
-#   ANTHROPIC_MODEL='claude-opus-5-5[1m]'
+#   ANTHROPIC_MODEL='claude-opus-5-6[1m]'
 #       Pin the exact model with its 1M-context suffix, the ID Claude Code's
-#       /model writes for Opus 5.5 (1M context). The full ID does not drift
+#       /model writes for Opus 5.6 (1M context). The full ID does not drift
 #       with the `opus` alias when a later Opus ships.
 #
-#   CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
+#   CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-6[1m]'
 #       The default model of every subagent, including built-in Explore and
 #       Plan, that names no model of its own. A subagent whose definition
 #       names a model (a `model:` line in ~/.claude/agents/*.md) gets that
@@ -155,7 +155,7 @@ CLAUDE_BIN="$LOCAL_BIN/claude"
 #       the old FORCE=1, cannot force it either.
 #
 #   CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
-#       Raise the per-response output ceiling to Opus 5.5's max (128k) so
+#       Raise the per-response output ceiling to Opus 5.6's max (128k) so
 #       that adaptive thinking + the answer have room to breathe (they
 #       share this budget).
 #
@@ -235,14 +235,14 @@ MARKER_END='# <<< claude code config (managed by 00_install_claude_code.sh) <<<'
 
 read -r -d '' EXPECTED_BLOCK <<EOF || true
 $MARKER_BEGIN
-# Lock in Extra-high thinking effort for Opus 5.5 (1M context).
+# Lock in Extra-high thinking effort for Opus 5.6 (1M context).
 # DO NOT EDIT lines inside this block by hand — 00_install_claude_code.sh
 # will refuse to run if anything inside the markers has been changed.
 # To customize, delete the entire block (markers and all), edit the script
 # to match what you want, then re-run.
 export CLAUDE_CODE_EFFORT_LEVEL=xhigh
-export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
-export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
+export ANTHROPIC_MODEL='claude-opus-5-6[1m]'
+export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-6[1m]'
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
@@ -262,7 +262,6 @@ $MARKER_BEGIN
 export CLAUDE_CODE_EFFORT_LEVEL=xhigh
 export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
 export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
-export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
@@ -286,6 +285,7 @@ export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
 export DISABLE_ERROR_REPORTING=1
 export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
 export DISABLE_FEEDBACK_COMMAND=1
+export CLAUDE_CODE_DISABLE_ORG_MEMORY=1
 $MARKER_END
 EOF
 
@@ -301,10 +301,28 @@ export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
 export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
 export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
 export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
+export DISABLE_ERROR_REPORTING=1
+export CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY=1
+export DISABLE_FEEDBACK_COMMAND=1
 $MARKER_END
 EOF
 
 read -r -d '' PREVIOUS_BLOCK_4 <<EOF || true
+$MARKER_BEGIN
+# Lock in Extra-high thinking effort for Opus 5.5 (1M context).
+# DO NOT EDIT lines inside this block by hand — 00_install_claude_code.sh
+# will refuse to run if anything inside the markers has been changed.
+# To customize, delete the entire block (markers and all), edit the script
+# to match what you want, then re-run.
+export CLAUDE_CODE_EFFORT_LEVEL=xhigh
+export ANTHROPIC_MODEL='claude-opus-5-5[1m]'
+export CLAUDE_CODE_SUBAGENT_MODEL='claude-opus-5-5[1m]'
+export CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1
+export CLAUDE_CODE_MAX_OUTPUT_TOKENS=128000
+$MARKER_END
+EOF
+
+read -r -d '' PREVIOUS_BLOCK_5 <<EOF || true
 $MARKER_BEGIN
 # Lock in Extra-high thinking effort for Opus 5.5 (1M context).
 # DO NOT EDIT lines inside this block by hand — 00_install_claude_code.sh
@@ -353,7 +371,8 @@ bashrc_block_state() {
     if [ "$existing" = "$EXPECTED_BLOCK" ]; then
         echo current
     elif [ "$existing" = "$PREVIOUS_BLOCK_1" ] || [ "$existing" = "$PREVIOUS_BLOCK_2" ] \
-            || [ "$existing" = "$PREVIOUS_BLOCK_3" ] || [ "$existing" = "$PREVIOUS_BLOCK_4" ]; then
+            || [ "$existing" = "$PREVIOUS_BLOCK_3" ] || [ "$existing" = "$PREVIOUS_BLOCK_4" ] \
+            || [ "$existing" = "$PREVIOUS_BLOCK_5" ]; then
         echo previous
     else
         die "$(printf 'FATAL: existing Claude Code env block in %s does not match expected content.\nRefusing to overwrite. To proceed:\n  1. Open %s in an editor.\n  2. Delete the entire block (lines from "%s"\n     through "%s" inclusive).\n  3. Re-run this script.' "$BASHRC" "$BASHRC" "$MARKER_BEGIN" "$MARKER_END")"
@@ -365,7 +384,8 @@ bashrc_block_state() {
 # symlink, if .bashrc is one), keeps its mode, and is renamed over it.
 replace_previous_block() {
     python3 - "$BASHRC" "$MARKER_BEGIN" "$MARKER_END" "$EXPECTED_BLOCK" \
-        "$PREVIOUS_BLOCK_1" "$PREVIOUS_BLOCK_2" "$PREVIOUS_BLOCK_3" "$PREVIOUS_BLOCK_4" <<'PYEOF'
+        "$PREVIOUS_BLOCK_1" "$PREVIOUS_BLOCK_2" "$PREVIOUS_BLOCK_3" "$PREVIOUS_BLOCK_4" \
+        "$PREVIOUS_BLOCK_5" <<'PYEOF'
 import os
 import sys
 import tempfile
@@ -418,7 +438,7 @@ import sys
 mode, src = sys.argv[1], sys.argv[2]
 
 WANT = {
-    "model": "claude-opus-5-5[1m]",
+    "model": "claude-opus-5-6[1m]",
     "effortLevel": "xhigh",
     "showThinkingSummaries": True,
     "skipDangerousModePermissionPrompt": True,
@@ -441,7 +461,7 @@ WANT_PERMISSIONS = {
 }
 WANT_ENV = {
     "CLAUDE_CODE_EFFORT_LEVEL": "xhigh",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-5[1m]",
+    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-6[1m]",
     "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "0",
     "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "128000",
     "DISABLE_ERROR_REPORTING": "1",
@@ -449,19 +469,15 @@ WANT_ENV = {
     "DISABLE_FEEDBACK_COMMAND": "1",
     "CLAUDE_CODE_DISABLE_ORG_MEMORY": "1",
 }
-# Values earlier revisions wrote that this one changes: the model IDs without
-# [1m] (an earlier revision), and CLAUDE_CODE_SUBAGENT_MODEL_FORCE "1" (every
-# revision before this one), now "0".
+# Values earlier revisions wrote that this one changes, all of them per key: the
+# Opus 5.5 model IDs, with [1m] and (before that) without, and
+# CLAUDE_CODE_SUBAGENT_MODEL_FORCE "1", now "0".
 PREVIOUS = {
-    "model": "claude-opus-5-5",
-    "effortLevel": "xhigh",
-    "showThinkingSummaries": True,
+    "model": ("claude-opus-5-5[1m]", "claude-opus-5-5"),
 }
 PREVIOUS_ENV = {
-    "CLAUDE_CODE_EFFORT_LEVEL": "xhigh",
-    "CLAUDE_CODE_SUBAGENT_MODEL": "claude-opus-5-5",
-    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": "1",
-    "CLAUDE_CODE_MAX_OUTPUT_TOKENS": "128000",
+    "CLAUDE_CODE_SUBAGENT_MODEL": ("claude-opus-5-5[1m]", "claude-opus-5-5"),
+    "CLAUDE_CODE_SUBAGENT_MODEL_FORCE": ("1",),
 }
 
 
@@ -497,11 +513,11 @@ env = data.get("env", {})
 if not isinstance(env, dict):
     fail(f"[fatal] {src} has 'env' but it is not a JSON object (got {type(env).__name__})")
 
-# Each managed key on its own: absent, the wanted value, or the value the
-# previous revision wrote. A file can hold a mix -- /model writes the model key
+# Each managed key on its own: absent, the wanted value, or a value an earlier
+# revision wrote. A file can hold a mix -- /model writes the model key
 # alone -- and is upgraded key by key. Any other value is a hand edit.
 def previous_value(have, previous, key):
-    return key in have and key in previous and same(have[key], previous[key])
+    return key in have and any(same(have[key], v) for v in previous.get(key, ()))
 
 
 conflicts = [f"  {k}: have {data[k]!r}, want {v!r}"
@@ -599,8 +615,8 @@ info "claude --version: $VER_LINE"
 CLAUDE_VERSION="${VER_LINE%% *}"
 [[ "$CLAUDE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
     || die "cannot parse Claude Code version from '$VER_LINE'"
-dpkg --compare-versions "$CLAUDE_VERSION" ge 2.1.280 \
-    || die "Opus 5.5 requires Claude Code 2.1.280 or later, got $CLAUDE_VERSION"
+dpkg --compare-versions "$CLAUDE_VERSION" ge 2.1.354 \
+    || die "Opus 5.6 requires Claude Code 2.1.354 or later, got $CLAUDE_VERSION"
 
 # ---------------------------------------------------------------------------
 # (b) ensure ~/.local/bin is on PATH in ~/.bashrc
@@ -659,9 +675,9 @@ esac
 # ---------------------------------------------------------------------------
 #
 # Managed keys (top-level):
-#     model                  = "claude-opus-5-5[1m]"
+#     model                  = "claude-opus-5-6[1m]"
 #     effortLevel            = "xhigh"          (also applies to older models)
-#     showThinkingSummaries  = true             (Opus 5.5 thinks by default;
+#     showThinkingSummaries  = true             (Opus 5.6 thinks by default;
 #                                                show a summary of that thinking)
 #     skipDangerousModePermissionPrompt = true  (skip bypass-permissions confirmation)
 #     switchModelsOnFlag     = false            (never auto-switch to fallback model)
@@ -691,7 +707,7 @@ esac
 # launch path that doesn't source .bashrc (GNOME/KDE desktop launchers,
 # IDE-integrated terminals) still gets Extra-high effort and privacy settings.
 #     env.CLAUDE_CODE_EFFORT_LEVEL         = "xhigh"
-#     env.CLAUDE_CODE_SUBAGENT_MODEL       = "claude-opus-5-5[1m]"   (a default only)
+#     env.CLAUDE_CODE_SUBAGENT_MODEL       = "claude-opus-5-6[1m]"   (a default only)
 #     env.CLAUDE_CODE_SUBAGENT_MODEL_FORCE = "0"   (not exported in .bashrc: an
 #         explicit off, so a subagent whose definition names a model gets it
 #         even under a shell that still holds an earlier revision's FORCE=1)
@@ -744,7 +760,7 @@ cat -- "$SETTINGS"
 # (e) ~/.claude/CLAUDE.md adaptive-thinking nudge
 # ---------------------------------------------------------------------------
 #
-# Opus 5.5 always uses adaptive reasoning — there is no API switch to force
+# Opus 5.6 always uses adaptive reasoning — there is no API switch to force
 # fixed-large thinking. The only documented way to bias the per-turn
 # adaptive trigger upward is system-prompt / CLAUDE.md guidance:
 # https://platform.claude.com/docs/en/build-with-claude/adaptive-thinking
