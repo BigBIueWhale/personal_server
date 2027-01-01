@@ -132,7 +132,11 @@ After install completes and the box reboots:
 - The session lands at **Xorg automatically.** This is the gdm3 udev rule from [§0](#0-why-xorg-only) detecting the now-loaded `nvidia` kernel module and writing `PreferredDisplayServer=xorg` into `/run/gdm/custom.conf` at every boot. You don't have to do anything to get here — it's the default for any NVIDIA-on-noble-updates install since 2025-01-20. Verify with [§4](#4-validate-xorg-session) before proceeding.
 - The **GDM greeter (the login screen itself), however, is still Wayland by default** — that's a separate decision from the user-session policy. RustDesk needs the greeter reachable too, and you'd be locked out remotely if autologin ever fails. We patch that in [§5](#5-gdm-greeter-on-xorg) by uncommenting `WaylandEnable=false` in `/etc/gdm3/custom.conf`.
 
-After the first reboot, log into your account, open a terminal, and clone this repository to start running the numbered scripts.
+After the first reboot, log into your account, open a terminal, install the two tools a fresh Ubuntu Desktop lacks and the scripts use, and clone this repository to start running the numbered scripts:
+
+```bash
+sudo apt-get update && sudo apt-get install -y git curl
+```
 
 ---
 
