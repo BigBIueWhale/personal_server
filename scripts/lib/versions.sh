@@ -23,44 +23,49 @@ NVIDIA_DRIVER_BRANCH=595
 
 # -- CUDA Toolkit (host) -------------------------------------------------------
 # Metapackage + full version. Pulls in nvcc, libraries, headers, samples.
-# Held at 13.0.3 (latest 13.0 patch). The 595 driver supports CUDA <= 13.2;
-# CUDA 13.3 requires driver >= 610, which noble does not ship — do NOT bump the
-# metapackage past cuda-toolkit-13-2 on this box.
-CUDA_TOOLKIT_METAPACKAGE=cuda-toolkit-13-0
-CUDA_TOOLKIT_VERSION=13.0.3-1
+# 13.2.2 is the newest the 595 driver supports (CUDA <= 13.2); CUDA 13.3
+# requires driver >= 610, which noble does not ship, so do NOT bump the
+# metapackage past cuda-toolkit-13-2 on this box. A toolkit of an earlier
+# release that is already installed stays beside it in /usr/local/cuda-<ver>;
+# /usr/local/cuda points to the newest.
+CUDA_TOOLKIT_METAPACKAGE=cuda-toolkit-13-2
+CUDA_TOOLKIT_VERSION=13.2.2-1
 # CUDA apt-keyring (gen 1.1, stable URL).
 CUDA_KEYRING_URL=https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
 
 # -- Docker CE and plugins -----------------------------------------------------
-# These are the exact packages the reference box runs. Engine + CLI 29.8.1
-# include the 29.6.1 BuildKit seccomp/AppArmor-frontend and passwd/group parser
-# fixes, the 29.6.2 BuildKit fixes, the 29.7.0 fix for CVE-2026-17106
-# (go-archive path traversal and arbitrary file overwrite), and the 29.8.0
-# AppArmor/SELinux rules that stop containers reaching host VMs over AF_VSOCK
-# through the 32-bit socketcall(2) path.
+# These are the exact packages the reference box runs. Engine + CLI 29.10.2
+# carry the repairs of 29.8.2, 29.9.3 and 29.10.1 (CVE-2026-92543 and
+# CVE-2026-115538 among them) on top of the earlier ones (CVE-2026-17106, and
+# the AppArmor/SELinux rules that stop containers reaching host VMs over
+# AF_VSOCK through the 32-bit socketcall(2) path).
 #
-# containerd 2.3.5 carries the fixes for CVE-2026-53495, GHSA-7jxh-36q5-gcqv
-# and GHSA-rp3h-jf77-q9p4 (sensitive auth headers stripped when fetching
-# descriptor URLs) and runc 1.5.1. Pin it explicitly: docker-ce's dependency
-# permits older compatible containerd.io versions and therefore does not by
-# itself keep this component at the tested version.
+# containerd 2.4.3 carries the repair of CVE-2026-95839 (2.3.7) and the earlier
+# fixes for CVE-2026-53495, GHSA-7jxh-36q5-gcqv and GHSA-rp3h-jf77-q9p4, with
+# runc 1.5.3. Pin it explicitly: docker-ce's dependency permits older
+# compatible containerd.io versions and therefore does not by itself keep this
+# component at the tested version.
 #
-# buildx 0.37.1 and Compose 5.5.1 are the matching packages published by
+# buildx 0.39.1 and Compose 5.8.1 are the matching packages published by
 # Docker's noble/stable apt repository.
-DOCKER_CE_VERSION="5:29.8.1-1~ubuntu.24.04~noble"
-DOCKER_CE_CLI_VERSION="5:29.8.1-1~ubuntu.24.04~noble"
-CONTAINERD_IO_VERSION="2.3.5-1~ubuntu.24.04~noble"
-DOCKER_BUILDX_PLUGIN_VERSION="0.37.1-1~ubuntu.24.04~noble"
-DOCKER_COMPOSE_PLUGIN_VERSION="5.5.1-1~ubuntu.24.04~noble"
+#
+# An EDK served from this box runs only on the Docker and runc versions that
+# its release names: install the release that names 29.10.2 with runc 1.5.3
+# before raising these on such a box.
+DOCKER_CE_VERSION="5:29.10.2-1~ubuntu.24.04~noble"
+DOCKER_CE_CLI_VERSION="5:29.10.2-1~ubuntu.24.04~noble"
+CONTAINERD_IO_VERSION="2.4.3-1~ubuntu.24.04~noble"
+DOCKER_BUILDX_PLUGIN_VERSION="0.39.1-1~ubuntu.24.04~noble"
+DOCKER_COMPOSE_PLUGIN_VERSION="5.8.1-1~ubuntu.24.04~noble"
 
 # -- NVIDIA Container Toolkit (Docker --gpus runtime) --------------------------
 # All four toolkit packages pinned to the same release, the one the reference
-# box runs. 1.20.0 and 1.20.1 list no security fixes; the container-escape CVEs
-# (NVIDIAScape CVE-2025-23266/-23267 et al.) were already closed in 1.17.8.
-NVIDIA_CONTAINER_TOOLKIT_VERSION=1.20.1-1
-LIBNVIDIA_CONTAINER1_VERSION=1.20.1-1
-LIBNVIDIA_CONTAINER_TOOLS_VERSION=1.20.1-1
-NVIDIA_CONTAINER_TOOLKIT_BASE_VERSION=1.20.1-1
+# box runs. The container-escape CVEs (NVIDIAScape CVE-2025-23266/-23267 et
+# al.) were already closed in 1.17.8.
+NVIDIA_CONTAINER_TOOLKIT_VERSION=1.20.3-1
+LIBNVIDIA_CONTAINER1_VERSION=1.20.3-1
+LIBNVIDIA_CONTAINER_TOOLS_VERSION=1.20.3-1
+NVIDIA_CONTAINER_TOOLKIT_BASE_VERSION=1.20.3-1
 # CUDA base image used for the GPU passthrough smoke test.
 CUDA_SMOKE_TEST_IMAGE=nvidia/cuda:12.8.0-base-ubuntu24.04
 

@@ -55,9 +55,9 @@ Every apt package and every downloaded asset is pinned in [`scripts/lib/versions
 | Component | Pin |
 |---|---|
 | NVIDIA driver (branch-pinned) | `nvidia-driver-595-open` + `nvidia-dkms-595-open` (branch 595); one DKMS provider, rebuilt for HWE kernels by the standard package hooks |
-| CUDA Toolkit | `cuda-toolkit-13-0 = 13.0.3-1` |
-| Docker CE + plugins | Engine/CLI `29.8.1`; containerd `2.3.5`; Buildx `0.37.1`; Compose `5.5.1` (exact Docker noble package revisions in `versions.sh`) |
-| NVIDIA Container Toolkit | `nvidia-container-toolkit = 1.20.1-1` (and matching libs) |
+| CUDA Toolkit | `cuda-toolkit-13-2 = 13.2.2-1` |
+| Docker CE + plugins | Engine/CLI `29.10.2`; containerd `2.4.3` (runc `1.5.3`); Buildx `0.39.1`; Compose `5.8.1` (exact Docker noble package revisions in `versions.sh`) |
+| NVIDIA Container Toolkit | `nvidia-container-toolkit = 1.20.3-1` (and matching libs) |
 | OpenAI Codex CLI | `0.177.1` standalone release, and the same release on Codex's own local app-server daemon; default model `gpt-6.2-sol` |
 | Linux kernel | Not pinned: Ubuntu's HWE line, through `linux-generic-hwe-24.04`. [§19](#19-kernel-security-gate) proves from the running kernel's own code that it is safe to expose |
 
@@ -361,7 +361,7 @@ If you intend to compile CUDA code on the host, install the toolkit:
 sudo bash scripts/07_install_cuda_toolkit.sh
 ```
 
-Reference: [`scripts/07_install_cuda_toolkit.sh`](./scripts/07_install_cuda_toolkit.sh). Adds NVIDIA's apt source via the canonical `cuda-keyring_1.1-1_all.deb`, installs `cuda-toolkit-13-0` (~3–4 GB), and idempotently appends the `PATH` and `LD_LIBRARY_PATH` exports to your `~/.bashrc`.
+Reference: [`scripts/07_install_cuda_toolkit.sh`](./scripts/07_install_cuda_toolkit.sh). Adds NVIDIA's apt source via the canonical `cuda-keyring_1.1-1_all.deb`, installs `cuda-toolkit-13-2` (several GB; a toolkit installed earlier stays beside it, and `/usr/local/cuda` points to the newest), and idempotently appends the `PATH` and `LD_LIBRARY_PATH` exports to your `~/.bashrc`.
 
 After it finishes, open a new shell (or `source ~/.bashrc`) so `nvcc` is on `PATH`.
 

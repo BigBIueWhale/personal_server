@@ -10,7 +10,7 @@
 #   1. Download NVIDIA's CUDA apt-keyring deb from developer.download.nvidia.com.
 #   2. Install the keyring deb (it adds NVIDIA's apt source under
 #      /etc/apt/sources.list.d/cuda-ubuntu2404-x86_64.list and the GPG key).
-#   3. apt update, apt install cuda-toolkit-13-0 (~3-4 GB).
+#   3. apt update, apt install cuda-toolkit-13-2 (several GB).
 #   4. Idempotently append the canonical PATH and LD_LIBRARY_PATH exports to
 #      the invoking user's ~/.bashrc.
 #   5. Verify nvcc -V works under the new PATH.
@@ -49,13 +49,18 @@ dpkg -i "$KEYRING_DEB"
 section "apt update"
 apt-get update
 
-section "apt install ${CUDA_TOOLKIT_METAPACKAGE}=${CUDA_TOOLKIT_VERSION}  (~3-4 GB; this is the slow step)"
+section "apt install ${CUDA_TOOLKIT_METAPACKAGE}=${CUDA_TOOLKIT_VERSION}  (several GB; this is the slow step)"
 apt-get install -y "${CUDA_TOOLKIT_METAPACKAGE}=${CUDA_TOOLKIT_VERSION}"
 
-# Confirm /usr/local/cuda exists (CUDA installs into /usr/local/cuda-13.0 and
-# the metapackage creates the /usr/local/cuda symlink).
+# Confirm /usr/local/cuda exists (CUDA installs into /usr/local/cuda-<ver> and
+# the metapackage points the /usr/local/cuda alternative at the newest one) and
+# that it is the pinned release, not one that was there before.
 [ -d /usr/local/cuda/bin ] || die "/usr/local/cuda/bin not found after install"
 [ -x /usr/local/cuda/bin/nvcc ] || die "/usr/local/cuda/bin/nvcc is not executable"
+cuda_release=${CUDA_TOOLKIT_METAPACKAGE#cuda-toolkit-}
+cuda_release=${cuda_release//-/.}
+/usr/local/cuda/bin/nvcc --version | grep -qF "release $cuda_release," \
+    || die "/usr/local/cuda is not CUDA $cuda_release: choose it with 'sudo update-alternatives --config cuda'"
 
 section "appending CUDA env to $BASHRC (idempotent)"
 
