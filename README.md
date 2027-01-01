@@ -322,6 +322,44 @@ It also pins the listener to **IPv4 only** via a `ssh.socket` drop-in, because t
 
 `openssh-server` on 24.04 is **socket-activated**: `ssh.socket` listens from boot and spawns `ssh.service` per connection, so `systemctl is-active ssh.service` reading `inactive` between connections is correct, not a fault. The Settings → Sharing → Remote Login GUI toggle is a redundant no-op under socket activation; the script does neither.
 
+### Sessions that thaw quickly after a bad line (by hand, on antec only, 2026-12-31)
+
+**No script in this repo does this.** It was applied by hand on antec on 2026-12-31 and is recorded here so that the machine matches its documentation. It wasn't applied to cte or tuf.
+
+**The problem.** An SSH session from a phone stayed frozen for up to about a minute after its line was usable again. While a bulk transfer fills the phone's upload, the acknowledgements for the session's own traffic are lost. The server then retransmits with exponential backoff, and Linux lets that wait grow to 120 seconds. So the line recovers, and the server still sits out the rest of its current wait.
+
+**The change.** `/etc/sysctl.d/60-sessions-over-a-slow-line.conf`:
+
+```
+net.ipv4.tcp_rto_max_ms = 3000
+net.ipv4.tcp_retries2 = 250
+```
+
+- `tcp_rto_max_ms` caps the wait between retransmissions at 3 seconds (default 120000). It exists since Linux 6.15; on an older kernel `sysctl` reports an unknown key.
+- `tcp_retries2` has to go up with it (default 15). The two together decide how long a dead connection is kept: with the 3-second cap alone, 15 retries are used up in under a minute and the session is cut. 250 retries keep it for about 12 minutes, close to the default's 15.
+- Both apply to every TCP connection the machine makes, not only to SSH.
+
+**The listener has to be reopened.** An accepted connection inherits the cap from its listening socket, and the socket takes it when it's created. So after `sysctl -p`, `ssh.socket` was restarted. That restarts `ssh.service` with it; open sessions survive, because the unit has `KillMode=process`.
+
+```bash
+sudo sysctl -p /etc/sysctl.d/60-sessions-over-a-slow-line.conf
+sudo sshd -t && sudo systemctl restart ssh.socket
+```
+
+After a reboot nothing more is needed: `systemd-sysctl` runs before the sockets are opened.
+
+**Measured** in containers with their own network namespace, one client sending 80 bytes every 100 ms, all packets dropped (`tc netem loss 100%`) and then let through again:
+
+| Line dead for | Default | 3 s cap, 15 retries | 3 s cap, 250 retries |
+|---|---|---|---|
+| 30 s | frozen 22.7 s longer | not run | 0.2 s |
+| 55 s | frozen 50.4 s longer | not run | 2.4 s |
+| 70 s | not run | session cut (`ETIMEDOUT`) | 2.3 s |
+
+**What it doesn't do.** It doesn't make a full line faster, and it changes only what the server sends. The other end keeps its own backoff.
+
+**Undo:** delete the file, then `sudo sysctl -w net.ipv4.tcp_rto_max_ms=120000 net.ipv4.tcp_retries2=15` and `sudo systemctl restart ssh.socket`.
+
 ---
 
 ## 9. NVIDIA driver and kernel module
